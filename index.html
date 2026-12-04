@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":35498116,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":35489188,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -220,24 +220,38 @@ const engine = new Engine(GODOT_CONFIG);
   const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (!mobile) return;
-  let locking = false;
-  async function requestLandscape() {
-    if (locking) return;
-    locking = true;
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        try { await document.documentElement.requestFullscreen(); } catch (_) {}
-      }
-      if (screen.orientation && screen.orientation.lock) {
-        try { await screen.orientation.lock('landscape'); } catch (_) {}
-      }
-    } finally {
-      locking = false;
+  const canvas = document.getElementById('canvas');
+  if (!canvas) return;
+  const style = document.createElement('style');
+  style.textContent = `
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    #canvas.mobile-landscape-forced {
+      position: fixed !important;
+      width: 100vh !important;
+      height: 100vw !important;
+      max-width: none !important;
+      max-height: none !important;
+      left: 50% !important;
+      top: 50% !important;
+      transform: translate(-50%, -50%) rotate(90deg) !important;
+      transform-origin: center center !important;
+    }
+  `;
+  document.head.appendChild(style);
+  function applyLandscapeLayout() {
+    canvas.classList.toggle('mobile-landscape-forced', window.innerHeight > window.innerWidth);
+  }
+  function requestNativeLock() {
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(function () {});
     }
   }
-  requestLandscape();
-  document.addEventListener('pointerdown', requestLandscape, { capture: true, passive: true });
-  window.addEventListener('orientationchange', () => setTimeout(requestLandscape, 150), { passive: true });
+  applyLandscapeLayout();
+  requestNativeLock();
+  window.addEventListener('resize', applyLandscapeLayout, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { applyLandscapeLayout(); requestNativeLock(); }, 150);
+  }, { passive: true });
 })();
 </script>
 </body>
