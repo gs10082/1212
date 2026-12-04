@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 		<title>store</title>
 		<style>
 html, body, #canvas {
@@ -89,18 +89,17 @@ body {
 	text-align: center;
 	z-index: 1;
 }
-		
-#orientation-cover { display:none; position:fixed; inset:0; z-index:10000; box-sizing:border-box; padding:24px; align-items:center; justify-content:center; background:rgba(7,12,18,.96); color:#f2f6f8; font-family:"MonaFont","MonaEmojiColor","MonaEmoji",sans-serif; text-align:center; }
+		#orientation-cover { display:none; position:fixed; inset:0; z-index:10000; box-sizing:border-box; padding:24px; align-items:center; justify-content:center; background:rgba(7,12,18,.96); color:#f2f6f8; font-family:"MonaFont","MonaEmojiColor","MonaEmoji",sans-serif; text-align:center; touch-action:auto; }
 #orientation-cover .orientation-card { max-width:360px; padding:28px 24px; border:1px solid #324653; border-radius:16px; background:#151f29; }
 #orientation-cover .orientation-icon { font-family:"MonaEmojiColor","MonaEmoji","MonaFont",sans-serif; font-size:48px; color:#53d8eb; }
 #orientation-cover h1 { margin:10px 0; font-size:22px; }
 #orientation-cover p { color:#afc0c8; line-height:1.5; }
 #landscape-button { margin-top:12px; padding:13px 18px; border:0; border-radius:8px; background:#53d8eb; color:#08202a; font-size:16px; font-weight:700; }
 body.mobile-device.portrait-screen #orientation-cover { display:flex; }
-		@font-face { font-family:"MonaFont"; src:url("Mona12TextKR.ttf") format("truetype"); font-display:swap; }
+@font-face { font-family:"MonaFont"; src:url("Mona12TextKR.ttf") format("truetype"); font-display:swap; }
 @font-face { font-family:"MonaEmojiColor"; src:url("Mona12ColorEmoji.ttf") format("truetype"); font-display:swap; }
 @font-face { font-family:"MonaEmoji"; src:url("Mona12Emoji.ttf") format("truetype"); font-display:swap; }
-		</style>
+</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
@@ -109,14 +108,6 @@ body.mobile-device.portrait-screen #orientation-cover { display:flex; }
 		<canvas id="canvas">
 			Your browser does not support the canvas tag.
 		</canvas>
-		<div id="orientation-cover" role="dialog" aria-live="polite">
-			<div class="orientation-card">
-				<div class="orientation-icon">↻</div>
-				<h1>가로 화면으로 플레이해 주세요</h1>
-				<p>기기를 가로로 돌리면 게임 화면이 열립니다.</p>
-				<button id="landscape-button" type="button">가로 화면으로 전환</button>
-			</div>
-		</div>
 
 		<noscript>
 			Your browser does not support JavaScript.
@@ -130,7 +121,7 @@ body.mobile-device.portrait-screen #orientation-cover { display:flex; }
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":35532396,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":35486020,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -234,26 +225,37 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 }());
 		</script>
-			<script>
+	<div id="orientation-cover" role="dialog" aria-live="polite">
+  <div class="orientation-card">
+    <div class="orientation-icon">↻</div>
+    <h1>가로 화면으로 플레이해 주세요</h1>
+    <p>기기를 가로로 돌리면 게임 화면이 열립니다.</p>
+    <button id="landscape-button" type="button">가로 화면으로 전환</button>
+  </div>
+</div>
+<script>
 (function () {
-	const mobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-		|| (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-	if (!mobileDevice) return;
-	document.body.classList.add('mobile-device');
-	const updateOrientation = () => document.body.classList.toggle('portrait-screen', window.innerHeight > window.innerWidth);
-	window.addEventListener('resize', updateOrientation, { passive: true });
-	window.addEventListener('orientationchange', () => setTimeout(updateOrientation, 200));
-	updateOrientation();
-	async function requestLandscape() {
-		try {
-			if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-			if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
-		} catch (_) { /* Browser may require physical rotation. */ }
-	}
-	document.getElementById('landscape-button').addEventListener('click', requestLandscape);
-	document.addEventListener('pointerdown', requestLandscape, { once: true });
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!mobile) return;
+  document.body.classList.add('mobile-device');
+  const updateOrientation = () => document.body.classList.toggle('portrait-screen', window.innerHeight > window.innerWidth);
+  window.addEventListener('resize', updateOrientation, { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(updateOrientation, 200));
+  updateOrientation();
+  async function requestLandscapeFromTouch(useFullscreen) {
+    if (useFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      try { await document.documentElement.requestFullscreen(); } catch (_) {}
+    }
+    try {
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+    } catch (_) { /* Some mobile browsers require physical rotation. */ }
+  }
+  requestLandscapeFromTouch(false);
+  document.addEventListener('pointerdown', () => requestLandscapeFromTouch(true), { once: true });
+  document.getElementById('landscape-button').addEventListener('click', () => requestLandscapeFromTouch(true));
 })();
-		</script>
-	</body>
+</script>
+</body>
 </html>
 
