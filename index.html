@@ -15,9 +15,9 @@
 body,html,#canvas{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;background:#122d60;color:white;font-family:system-ui,sans-serif}
 #canvas{display:block;outline:none}
 body{display:grid;place-items:center;background:radial-gradient(#387bd3,#0a1b45)}
-.initial #canvas,.initial .art{width:var(--game-w);height:var(--game-h);box-shadow:0 0 48px #07184488}
-.initial #status{align-items:center}
-.initial .bottom{padding:calc(var(--game-h)*.1) 0 calc(var(--game-h)*.08)}
+.desktop #canvas,.desktop .art{width:var(--game-w);height:var(--game-h);box-shadow:0 0 48px #07184488}
+.desktop #status{align-items:center}
+.desktop .bottom{padding:calc(var(--game-h)*.1) 0 calc(var(--game-h)*.08)}
 #status,#end{position:fixed;inset:0;display:grid;justify-items:center;background:radial-gradient(#387bd3,#0a1b45);transition:opacity .2s}
 #end[hidden]{display:none}
 .art{height:100%;width:min(100%,56.25vh);position:absolute;background:url(index.cover.webp) center 59%/cover no-repeat}
@@ -30,6 +30,13 @@ body{display:grid;place-items:center;background:radial-gradient(#387bd3,#0a1b45)
 #end{place-content:center;gap:18px;text-align:center}
 #end img{width:110px;border-radius:25%}
 button{border:3px solid white;border-radius:30px;color:#173153;background:#ffd265;padding:12px 35px;font:bold 18px system-ui;cursor:pointer}
+#expand{position:fixed;right:12px;top:max(10px,env(safe-area-inset-top));padding:8px 12px;border:1px solid #a7eaff;background:#102b56ef;color:white;font-size:14px;box-shadow:0 2px 6px #06234670}
+#screen-help{position:fixed;inset:0;background:#081c41b8;display:grid;place-items:center;padding:20px}
+#screen-help[hidden]{display:none}
+#screen-help section{width:min(100%,340px);background:#f5fbff;color:#132f54;border:4px solid #8bdffc;border-radius:26px;padding:20px;text-align:center;box-shadow:0 6px 0 #17386a}
+#screen-help p{font-size:15px;line-height:1.6;word-break:keep-all}
+#screen-help button{font-size:16px;border:0;padding:12px 18px;margin:4px}
+#screen-skip{background:#c9eafa}
 </style>
 </head>
 <body>
@@ -40,34 +47,108 @@ button{border:3px solid white;border-radius:30px;color:#173153;background:#ffd26
 <div id="label">게임 준비 중…</div>
 <button hidden id="retry" onclick="location.reload()">다시 시도</button></div></div></div>
 <div hidden id="end"><img src="index.192.png" alt=""><strong>게임이 종료되었어요</strong><span>이제 탭을 닫아도 돼요.</span><button onclick="location.reload()">다시 시작</button></div>
-<script src="index.js"></script>
+
 <script>
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26442156,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26481292,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const get=id=>document.getElementById(id);
-// Start wide desktop tabs at the native portrait preview size. Keep mobile sizing automatic.
-if(innerWidth>innerHeight && !matchMedia('(pointer: coarse)').matches){
+// Keep the mobile canvas edge to edge and bound its internal pixel count.
+window.bubbleMobile = matchMedia('(pointer: coarse)').matches ||
+ /Android|SamsungBrowser|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+ (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+if(window.bubbleMobile){
  const canvas=get('canvas');
  config.canvasResizePolicy=0;
- const startW=innerWidth, startH=innerHeight;
- const portraitH=Math.min(780,startH);
- let resized=false;
+ function fitMobile(){
+  const w=Math.max(1,innerWidth), h=Math.max(1,innerHeight);
+  const ratio=Math.min(devicePixelRatio,2,Math.sqrt(1350000/(w*h)));
+  const pixelsW=Math.round(w*ratio), pixelsH=Math.round(h*ratio);
+  if(canvas.width!==pixelsW) canvas.width=pixelsW;
+  if(canvas.height!==pixelsH) canvas.height=pixelsH;
+ }
+ fitMobile();
+ window.addEventListener('resize',fitMobile);
+ document.addEventListener('fullscreenchange',fitMobile);
+}else{
+ const canvas=get('canvas');
+ config.canvasResizePolicy=0;
+ document.body.classList.add('desktop');
  function fit(){
-  const portrait=!resized && !document.fullscreenElement;
-  const h=portrait?portraitH:innerHeight;
-  const w=portrait?Math.round(h*360/780):innerWidth;
-  document.body.classList.toggle('initial',portrait);
+  const scale=Math.min(1,innerWidth/360,innerHeight/780);
+  const w=360*scale, h=780*scale;
   document.body.style.setProperty('--game-w',w+'px');
   document.body.style.setProperty('--game-h',h+'px');
-  canvas.width=Math.round(w*devicePixelRatio);
-  canvas.height=Math.round(h*devicePixelRatio);
+  const pixelsW=Math.max(1,Math.round(w*devicePixelRatio));
+  const pixelsH=Math.max(1,Math.round(h*devicePixelRatio));
+  if(canvas.width!==pixelsW) canvas.width=pixelsW;
+  if(canvas.height!==pixelsH) canvas.height=pixelsH;
  }
  fit();
- window.addEventListener('resize',()=>{
-  if(!document.fullscreenElement && (innerWidth!==startW || innerHeight!==startH))resized=true;
-  fit();
- });
- document.addEventListener('fullscreenchange',fit);
+ window.addEventListener('resize',fit);
 }
+</script>
+<button id="expand" hidden>전체화면</button>
+<div id="screen-help" hidden role="dialog" aria-modal="true" aria-label="전체화면">
+ <section><strong>전체화면으로 플레이</strong><p id="screen-tip"></p>
+ <button id="screen-try">전체화면</button><button id="screen-skip">그대로 진행</button></section>
+</div>
+<script>
+const root=document.documentElement;
+const requestFull=root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen;
+const leaveFull=document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+const installed=matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
+window.bubbleOfferFullscreen=!!(window.bubbleMobile && !installed);
+window.bubbleIsFull=()=>!!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitIsFullScreen);
+let titleVisible=false, busy=false, skipped=false, touchDown=false, pendingFull=false;
+const refreshFull=()=>{
+ get('expand').hidden=!window.bubbleOfferFullscreen || !titleVisible || window.bubbleIsFull();
+ if(window.bubbleIsFull()) get('screen-help').hidden=true;
+};
+window.bubbleTitle=visible=>{titleVisible=visible;refreshFull()};
+function screenHelp(){
+ if(window.bubbleIsFull() || !get('end').hidden)return;
+ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+ get('screen-tip').textContent=ios
+  ? 'Safari에서 공유 → 홈 화면에 추가를 선택한 뒤 홈 화면 아이콘으로 실행해 주세요.'
+  : '전체화면이 열리지 않으면 브라우저에서 게임 주소를 직접 열어 주세요. 삼성 인터넷에서는 메뉴 → 현재 페이지 추가 → 홈 화면으로 추가한 뒤 아이콘으로 실행해 보세요.';
+ get('screen-try').hidden=!requestFull;
+ get('screen-help').hidden=false;
+}
+function enterFull(){
+ if(busy || window.bubbleIsFull())return;
+ if(!requestFull){screenHelp();return}
+ busy=true;
+ const done=()=>{busy=false;refreshFull();if(!window.bubbleIsFull())screenHelp()};
+ try{
+  let result;
+  try{result=requestFull.call(root,{navigationUI:'hide'})}
+  catch(e){result=requestFull.call(root)}
+  if(result && result.then) result.then(()=>{busy=false;refreshFull()},done);
+  else setTimeout(done,650);
+ }catch(e){done()}
+}
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,refreshFull);
+// Run inside the trusted release event on Samsung Internet even when engine input is buffered.
+for(const event of ['pointerdown','touchstart'])window.addEventListener(event,()=>{touchDown=true},true);
+for(const event of ['pointerup','touchend','pointercancel','touchcancel']){
+ window.addEventListener(event,()=>{
+  touchDown=false;
+  const enter=pendingFull && !event.endsWith('cancel');
+  pendingFull=false;
+  if(enter)enterFull();
+ },true);
+}
+window.bubbleScreen=automatic=>{
+ if(!window.bubbleOfferFullscreen || (automatic && (skipped || !requestFull)))return;
+ if(window.bubbleIsFull()){
+  if(!automatic && leaveFull)Promise.resolve(leaveFull.call(document)).catch(screenHelp);
+ }else if(touchDown)pendingFull=true;
+ else enterFull();
+};
+get('expand').onclick=get('screen-try').onclick=enterFull;
+get('screen-skip').onclick=()=>{skipped=true;get('screen-help').hidden=true;get('canvas').focus()};
+</script>
+<script src="index.js"></script>
+<script>
 let percent=0;
 function update(n){
  percent=Math.max(percent,n);
@@ -77,10 +158,11 @@ function update(n){
 }
 window.bubbleReady=()=>{
  update(100);
- setTimeout(()=>{get('status').style.opacity='0';setTimeout(()=>get('status').remove(),210)},170);
+ setTimeout(()=>{get('status').style.opacity='0';setTimeout(()=>{get('status').remove();window.bubbleTitle(true)},210)},170);
 };
 window.bubbleExit=()=>{
- if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+ window.bubbleTitle(false);
+ if(window.bubbleIsFull() && leaveFull) Promise.resolve(leaveFull.call(document)).catch(()=>{});
  get('end').hidden=false;
  if(window.opener || history.length===1) window.close();
 };
