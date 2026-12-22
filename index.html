@@ -14,6 +14,9 @@
 *{box-sizing:border-box}
 body,html,#canvas{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;background:#122d60;color:white;font-family:system-ui,sans-serif}
 #canvas{display:block;outline:none}
+body.mobile{position:fixed;display:block;top:0;left:0}
+body.mobile :is(#canvas,#mobile-start,#status,#end,#expand,#screen-help){position:absolute}
+body.mobile #canvas{top:0;left:0;width:100%;height:100%}
 body{display:grid;place-items:center;background:radial-gradient(#387bd3,#0a1b45)}
 .desktop #canvas,.desktop .art{width:var(--game-w);height:var(--game-h);}
 body.desktop,.desktop #status{background:#0a1221}
@@ -35,6 +38,7 @@ body.desktop,.desktop #status{background:#0a1221}
 #end{place-content:center;gap:18px;text-align:center}
 #end img{width:110px;border-radius:25%}
 button{border:3px solid white;border-radius:30px;color:#173153;background:#ffd265;padding:12px 35px;font:bold 18px system-ui;cursor:pointer}
+#mobile-start{position:fixed;border:0;padding:0;background:transparent;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #expand{position:fixed;right:12px;top:max(10px,env(safe-area-inset-top));padding:8px 12px;border:1px solid #a7eaff;background:#102b56ef;color:white;font-size:14px;box-shadow:0 2px 6px #06234670}
 #screen-help{position:fixed;inset:0;background:#081c41b8;display:grid;place-items:center;padding:20px}
 #screen-help[hidden]{display:none}
@@ -56,7 +60,7 @@ button{border:3px solid white;border-radius:30px;color:#173153;background:#ffd26
 <div hidden id="end"><img src="index.192.png" alt=""><strong>게임이 종료되었어요</strong><span>이제 탭을 닫아도 돼요.</span><button onclick="location.reload()">다시 시작</button></div>
 
 <script>
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26481564,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26482172,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const get=id=>document.getElementById(id);
 // Keep the mobile canvas edge to edge and bound its internal pixel count.
 window.bubbleMobile = matchMedia('(pointer: coarse)').matches ||
@@ -65,16 +69,30 @@ window.bubbleMobile = matchMedia('(pointer: coarse)').matches ||
 if(window.bubbleMobile){
  const canvas=get('canvas');
  config.canvasResizePolicy=0;
+ document.body.classList.add('mobile');
+ const view=window.visualViewport;
+ // Safari can report different layout and visible heights while its toolbars move.
+ // Size the canvas, touch overlays and drawing buffer from the same rectangle.
  function fitMobile(){
-  const w=Math.max(1,innerWidth), h=Math.max(1,innerHeight);
+  const w=Math.max(1,Math.round(view?.width || innerWidth));
+  const h=Math.max(1,Math.round(view?.height || innerHeight));
+  document.body.style.width=w+'px';
+  document.body.style.height=h+'px';
   const ratio=Math.min(devicePixelRatio,2,Math.sqrt(1350000/(w*h)));
   const pixelsW=Math.round(w*ratio), pixelsH=Math.round(h*ratio);
   if(canvas.width!==pixelsW) canvas.width=pixelsW;
   if(canvas.height!==pixelsH) canvas.height=pixelsH;
  }
  fitMobile();
- window.addEventListener('resize',fitMobile);
- document.addEventListener('fullscreenchange',fitMobile);
+ let frame=0,settled;
+ function scheduleFit(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;fitMobile()});
+  clearTimeout(settled);
+  settled=setTimeout(fitMobile,300);
+ }
+ for(const event of ['resize','orientationchange','pageshow'])window.addEventListener(event,scheduleFit);
+ view?.addEventListener('resize',scheduleFit);
+ for(const event of ['fullscreenchange','webkitfullscreenchange','visibilitychange'])document.addEventListener(event,scheduleFit);
 }else{
  const canvas=get('canvas');
  config.canvasResizePolicy=0;
@@ -93,6 +111,7 @@ if(window.bubbleMobile){
  window.addEventListener('resize',fit);
 }
 </script>
+<button id="mobile-start" hidden aria-label="&#44172;&#51076; &#49884;&#51089;"></button>
 <button id="expand" hidden>전체화면</button>
 <div id="screen-help" hidden role="dialog" aria-modal="true" aria-label="전체화면">
  <section><strong>전체화면으로 플레이</strong><p id="screen-tip"></p>
@@ -102,11 +121,26 @@ if(window.bubbleMobile){
 const root=document.documentElement;
 const requestFull=root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen;
 const leaveFull=document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
-const installed=matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
-window.bubbleOfferFullscreen=!!(window.bubbleMobile && !installed);
+const installedFull=matchMedia('(display-mode: fullscreen)').matches;
+window.bubbleOfferFullscreen=!!(window.bubbleMobile && !installedFull);
+const startButton=get('mobile-start');
+let startEnabled=false;
+window.bubbleStartBounds=(x,y,w,h)=>{
+ startEnabled=w>0 && h>0;
+ Object.assign(startButton.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
+ refreshFull();
+};
+startButton.onclick=()=>{
+ if(!titleVisible || !startEnabled)return;
+ // Request before entering Godot, while the native click still has user activation.
+ enterFull(true);
+ get('canvas').focus({preventScroll:true});
+ window.bubbleStartGame();
+};
 window.bubbleIsFull=()=>!!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitIsFullScreen);
 let titleVisible=false, busy=false, touchDown=false, pendingFull=null;
 const refreshFull=()=>{
+ startButton.hidden=!titleVisible || !startEnabled;
  get('expand').hidden=!window.bubbleOfferFullscreen || !titleVisible || window.bubbleIsFull();
  if(window.bubbleIsFull()) get('screen-help').hidden=true;
 };
@@ -126,10 +160,18 @@ function enterFull(automatic=false){
  busy=true;
  const done=()=>{busy=false;refreshFull();if(!automatic && !window.bubbleIsFull())screenHelp()};
  try{
+  const finish=result=>{
+   if(result && result.then) result.then(()=>{busy=false;refreshFull()},done);
+   else setTimeout(done,650);
+  };
+  const plain=()=>{try{finish(requestFull.call(root))}catch(e){done()}};
   let result;
   try{result=requestFull.call(root,{navigationUI:'hide'})}
-  catch(e){result=requestFull.call(root)}
-  if(result && result.then) result.then(()=>{busy=false;refreshFull()},done);
+  catch(e){plain();return}
+  if(result && result.then)result.then(()=>{busy=false;refreshFull()},err=>{
+   if(err instanceof TypeError && navigator.userActivation?.isActive && document.fullscreenEnabled!==false)plain();
+   else done();
+  });
   else setTimeout(done,650);
  }catch(e){done()}
 }
