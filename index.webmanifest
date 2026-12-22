@@ -1,0 +1,15 @@
+{
+  "name": "버블 스핀",
+  "short_name": "버블 스핀",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "theme_color": "#153153",
+  "background_color": "#153153",
+  "icons": [
+    {"src":"index.192.png","type":"image/png","sizes":"192x192"},
+    {"src":"index.512.png","type":"image/png","sizes":"512x512"}
+  ]
+}
