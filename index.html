@@ -15,8 +15,13 @@
 body,html,#canvas{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;background:#122d60;color:white;font-family:system-ui,sans-serif}
 #canvas{display:block;outline:none}
 body{display:grid;place-items:center;background:radial-gradient(#387bd3,#0a1b45)}
-.desktop #canvas,.desktop .art{width:var(--game-w);height:var(--game-h);box-shadow:0 0 48px #07184488}
+.desktop #canvas,.desktop .art{width:var(--game-w);height:var(--game-h);}
+body.desktop,.desktop #status{background:#0a1221}
 .desktop #status{align-items:center}
+#launch{width:62%;padding:clamp(9px,1.6vh,22px) 0;background:linear-gradient(#ffdd68,#ffbf31);border:4px solid white;box-shadow:0 5px #a65920;color:#502e0d;font-weight:900;font-size:clamp(18px,3.2vh,36px)}
+#launch-note{font-weight:700;font-size:14px;text-shadow:0 2px 3px #152452}
+.launcher #track,.launcher #label{display:none}
+.launcher .bottom{padding-bottom:calc(var(--game-h)*.065)}
 .desktop .bottom{padding:calc(var(--game-h)*.1) 0 calc(var(--game-h)*.08)}
 #status,#end{position:fixed;inset:0;display:grid;justify-items:center;background:radial-gradient(#387bd3,#0a1b45);transition:opacity .2s}
 #end[hidden]{display:none}
@@ -43,13 +48,15 @@ button{border:3px solid white;border-radius:30px;color:#173153;background:#ffd26
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="status"><div class="art">
 <img class="logo" src="index.logo.webp" alt="버블 스핀">
-<div class="bottom"><div id="track" role="progressbar" aria-label="게임 로딩" aria-valuenow="0"><div id="fill"></div></div>
+<div class="bottom"><button hidden id="launch">게임 시작</button>
+<span id="launch-note" hidden>세로 게임 창으로 열기</span>
+<div id="track" role="progressbar" aria-label="게임 로딩" aria-valuenow="0"><div id="fill"></div></div>
 <div id="label">게임 준비 중…</div>
 <button hidden id="retry" onclick="location.reload()">다시 시도</button></div></div></div>
 <div hidden id="end"><img src="index.192.png" alt=""><strong>게임이 종료되었어요</strong><span>이제 탭을 닫아도 돼요.</span><button onclick="location.reload()">다시 시작</button></div>
 
 <script>
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26481292,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26481564,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const get=id=>document.getElementById(id);
 // Keep the mobile canvas edge to edge and bound its internal pixel count.
 window.bubbleMobile = matchMedia('(pointer: coarse)').matches ||
@@ -73,7 +80,7 @@ if(window.bubbleMobile){
  config.canvasResizePolicy=0;
  document.body.classList.add('desktop');
  function fit(){
-  const scale=Math.min(1,innerWidth/360,innerHeight/780);
+  const scale=Math.min(innerWidth/360,innerHeight/780);
   const w=360*scale, h=780*scale;
   document.body.style.setProperty('--game-w',w+'px');
   document.body.style.setProperty('--game-h',h+'px');
@@ -98,7 +105,7 @@ const leaveFull=document.exitFullscreen || document.webkitExitFullscreen || docu
 const installed=matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
 window.bubbleOfferFullscreen=!!(window.bubbleMobile && !installed);
 window.bubbleIsFull=()=>!!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitIsFullScreen);
-let titleVisible=false, busy=false, skipped=false, touchDown=false, pendingFull=false;
+let titleVisible=false, busy=false, touchDown=false, pendingFull=null;
 const refreshFull=()=>{
  get('expand').hidden=!window.bubbleOfferFullscreen || !titleVisible || window.bubbleIsFull();
  if(window.bubbleIsFull()) get('screen-help').hidden=true;
@@ -113,11 +120,11 @@ function screenHelp(){
  get('screen-try').hidden=!requestFull;
  get('screen-help').hidden=false;
 }
-function enterFull(){
+function enterFull(automatic=false){
  if(busy || window.bubbleIsFull())return;
- if(!requestFull){screenHelp();return}
+ if(!requestFull){if(!automatic)screenHelp();return}
  busy=true;
- const done=()=>{busy=false;refreshFull();if(!window.bubbleIsFull())screenHelp()};
+ const done=()=>{busy=false;refreshFull();if(!automatic && !window.bubbleIsFull())screenHelp()};
  try{
   let result;
   try{result=requestFull.call(root,{navigationUI:'hide'})}
@@ -132,20 +139,20 @@ for(const event of ['pointerdown','touchstart'])window.addEventListener(event,()
 for(const event of ['pointerup','touchend','pointercancel','touchcancel']){
  window.addEventListener(event,()=>{
   touchDown=false;
-  const enter=pendingFull && !event.endsWith('cancel');
-  pendingFull=false;
-  if(enter)enterFull();
+  const automatic=pendingFull;
+  pendingFull=null;
+  if(automatic!==null && !event.endsWith('cancel'))enterFull(automatic);
  },true);
 }
 window.bubbleScreen=automatic=>{
- if(!window.bubbleOfferFullscreen || (automatic && (skipped || !requestFull)))return;
+ if(!window.bubbleOfferFullscreen || (automatic && !requestFull))return;
  if(window.bubbleIsFull()){
   if(!automatic && leaveFull)Promise.resolve(leaveFull.call(document)).catch(screenHelp);
- }else if(touchDown)pendingFull=true;
- else enterFull();
+ }else if(touchDown)pendingFull=automatic;
+ else enterFull(automatic);
 };
-get('expand').onclick=get('screen-try').onclick=enterFull;
-get('screen-skip').onclick=()=>{skipped=true;get('screen-help').hidden=true;get('canvas').focus()};
+get('expand').onclick=get('screen-try').onclick=()=>enterFull(false);
+get('screen-skip').onclick=()=>{get('screen-help').hidden=true;get('canvas').focus()};
 </script>
 <script src="index.js"></script>
 <script>
@@ -172,13 +179,50 @@ function failure(error){
  get('label').textContent='게임을 불러오지 못했어요.';
  get('retry').hidden=false;
 }
-try{
+function runGame(){
+ try{
  const engine=new Engine(config);
  const size=Object.values(config.fileSizes).reduce((a,b)=>a+b,0);
  engine.startGame({onProgress:(current,total)=>{
    if(get('status') && current>0)update(Math.min(96,Math.floor(current/(total||size)*96)));
  }}).catch(failure);
-}catch(e){failure(e)}
+ }catch(e){failure(e)}
+}
+
+window.bubbleStartOnMap=!window.bubbleMobile && location.hash==='#play';
+if(window.bubbleMobile || window.bubbleStartOnMap || matchMedia('(display-mode: standalone)').matches){
+ runGame();
+}else{
+ // A browser can size a new window only from a user gesture.
+ document.body.classList.add('launcher');
+ const launch=get('launch'),note=get('launch-note');
+ launch.hidden=note.hidden=false;
+ let gameWindow;
+ launch.onclick=()=>{
+  if(gameWindow && !gameWindow.closed){gameWindow.focus();return}
+  const scale=Math.min(1,(screen.availHeight-96)/780,screen.availWidth/360);
+  const w=Math.round(360*scale),h=Math.round(780*scale);
+  const x=Math.round((screen.availWidth-w)/2),y=Math.max(0,Math.round((screen.availHeight-h-80)/2));
+  const url=new URL(location.href);
+  url.hash='play';
+  gameWindow=window.open(url.href,'_blank','popup=yes,resizable=yes,width='+w+',height='+h+',left='+x+',top='+y);
+  if(gameWindow){
+   launch.textContent='게임 창 보기';
+   note.textContent='열린 게임 창에서 플레이해 주세요';
+   const watch=setInterval(()=>{
+    if(!gameWindow.closed)return;
+    clearInterval(watch);
+    launch.textContent='게임 시작';
+    note.textContent='세로 게임 창으로 열기';
+   },700);
+  }else{
+   launch.hidden=note.hidden=true;
+   document.body.classList.remove('launcher');
+   window.bubbleStartOnMap=true;
+   runGame();
+  }
+ };
+}
 </script>
 </body>
 </html>
